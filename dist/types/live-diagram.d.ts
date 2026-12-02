@@ -34,6 +34,7 @@ export declare class LiveDiagram extends Emitter {
     _connection: string;
     _lastUpdate: number;
     _staleTimer: number;
+    _selected: any;
     root: any;
     canvas: any;
     overlayLayer: any;
@@ -160,6 +161,22 @@ export declare class LiveDiagram extends Emitter {
     restore(snapshot: any): this;
     /** Swaps the graph, keeping the state of nodes that still exist. */
     setGraph(graph: any): this;
+    /**
+     * Marks one node or edge as selected; `null` clears it.
+     *
+     * Selection is view state, like zoom: it says where the reader is looking, not how a node
+     * is doing. So it does not go through `patch()`, is not in `snapshot()`, and a timeline
+     * never replays it. It survives re-renders, theme changes and `setGraph()` while the id
+     * still exists. The element carries `data-ld-selected`; `--ld-selected` colours it.
+     *
+     * @param {?string} id - A node id, an edge id (`from->to`), or null
+     * @returns {LiveDiagram}
+     */
+    select(id: string | null): LiveDiagram;
+    /** @returns {?string} The selected node or edge id, or null. */
+    get selected(): string | null;
+    _selectable(id: any): any;
+    _markSelected(): void;
     /** Swaps or extends the state vocabulary. */
     setStates(states: any, options: any): this;
     /** @param {string} theme - 'light' | 'dark' | 'auto' */

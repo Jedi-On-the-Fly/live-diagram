@@ -246,6 +246,7 @@ the current graph. The library positions the element; your code controls its con
 diagram.on('nodeClick', ({ id, node, state, badge, data, element }) => { … });
 diagram.on('nodeHover', (payload) => { … });   // null on leave
 diagram.on('change', ({ changed, structural, snapshot }) => { … });
+diagram.on('select', ({ id, previous }) => { … });   // id is null when cleared
 diagram.on('render', ({ nodes, definition }) => { … });
 diagram.on('error',  ({ source, error }) => { … });
 ```
@@ -255,6 +256,22 @@ Clicks are delegated from the container rather than wired through Mermaid's
 are unaffected by `securityLevel`. Nodes also support keyboard interaction through
 `tabindex`, `role="button"`, Enter/Space, and an `aria-label` carrying the
 current state.
+
+### Selection is not state
+
+An editor, or a page that shows details beside the diagram, needs to say which node the reader is
+looking at. That is not how the node is *doing*, so it does not go through `patch()`:
+
+```js
+const diagram = new LiveDiagram({ mount: '#diagram', graph, selectable: true });
+diagram.on('select', ({ id }) => showDetails(id));   // a click selects; so does diagram.select('build')
+diagram.select('build->test');                        // edges too
+diagram.select(null);
+```
+
+The selected element carries `data-ld-selected` and is outlined in `--ld-selected`. The selection
+survives re-renders, theme changes and `setGraph()` for as long as its id exists, is never part of a
+snapshot, and a timeline never touches it.
 
 ### The timeline
 
@@ -345,6 +362,9 @@ The core has no dependency on these components.
 | `controls` | `boolean` | `false` | Built-in zoom / fit buttons |
 | `autoFit` | `boolean \| 'observe'` | `true` | Fit once after the first render; `'observe'` keeps refitting as the container resizes, until the user zooms by hand (ignored in bare mode); `false` never fits |
 | `strict` | `boolean` | `false` | Throw on patches naming unknown nodes instead of reporting them |
+| `selectable` | `boolean` | `false` | A click (or Enter/Space) on a node or edge selects it before `nodeClick` / `edgeClick` fires |
+| `badgePosition` | `string` | `'top-right'` | Where a badge sits on its node: any overlay anchor (`top-left` … `bottom-right`, `center`) |
+| `badgeOffset` | `[x, y]` | — | Extra pixels for badges. Unset, the default corner is drawn six pixels in, a named position not at all |
 | `viewport` | `object \| false` | N/A | `{min, max, step, pan, wheelZoom, maxFitScale}`; `false` enables bare mode, disabling the scroller, pan and wheel zoom for hosts that handle scrolling |
 
 ### Methods
@@ -356,6 +376,7 @@ The core has no dependency on these components.
 | `badge(id, text)` | `this` | `null` clears |
 | `data(id, payload, merge)` | `this` | Arbitrary payload per node |
 | `get(id)` | `{state, badge, data}` | |
+| `select(id)` / `selected` | `this` / `?string` | A node or edge id; `null` clears. View state: never in `snapshot()`, never replayed |
 | `getEdge(id)` | `{state, data}` | Edges are addressed `from->to` |
 | `overlay(id, content, opts)` | `Element` | Anchors HTML to a node; `null` removes |
 | `clearOverlays()` | `this` | Removes overlays; preserves badges |
@@ -516,7 +537,8 @@ re-renders with the vocabulary's `darkStyle`s. Set `--ld-bg` on an ancestor to
 control the diagram's background, which is transparent by default. Placing it
 alongside your page's dark-mode class lets the backgrounds change together.
 Other custom properties are `--ld-badge-bg`, `--ld-badge-fg`, `--ld-control-bg`, `--ld-control-fg`,
-`--ld-control-border`, `--ld-focus` and `--ld-stale-opacity`. To change node and
+`--ld-control-border`, `--ld-focus`, `--ld-selected` (the outline of the selected node or edge; the focus
+colour unless set) and `--ld-stale-opacity`. To change node and
 edge colours, edit the vocabulary's `style`/`darkStyle` strings. Mermaid compiles
 these into SVG presentation attributes; they are not controlled through CSS.
 

@@ -31,9 +31,14 @@ export class Overlay {
    * @param {Element} layer - Absolutely positioned element inside the scroller
    * @param {Element} scroller
    */
-  constructor(layer, scroller) {
+  constructor(layer, scroller, options) {
     this.layer = layer;
     this.scroller = scroller;
+    const opts = options || {};
+    // Where a badge sits on its node. The default is the corner it always had: top right, drawn
+    // six pixels in. A named position starts from the anchor itself unless an offset is given.
+    this.badgePosition = ANCHORS[opts.badgePosition] ? opts.badgePosition : 'top-right';
+    this.badgeOffset = Array.isArray(opts.badgeOffset) ? opts.badgeOffset : (ANCHORS[opts.badgePosition] ? [0, 0] : [-6, -6]);
     this.chips = new Map();
     this.items = new Map();
   }
@@ -133,10 +138,11 @@ export class Overlay {
       chip.textContent = badges[id];
       const rect = el.getBoundingClientRect();
       // `scroller` is the host element in bare mode, where scroll offsets are 0.
-      const x = rect.right - base.left + (this.scroller.scrollLeft || 0);
-      const y = rect.top - base.top + (this.scroller.scrollTop || 0);
-      chip.style.left = `${Math.round(x - 6)}px`;
-      chip.style.top = `${Math.round(y - 6)}px`;
+      const [fx, fy] = ANCHORS[this.badgePosition];
+      const x = rect.left + rect.width * fx - base.left + (this.scroller.scrollLeft || 0) + this.badgeOffset[0];
+      const y = rect.top + rect.height * fy - base.top + (this.scroller.scrollTop || 0) + this.badgeOffset[1];
+      chip.style.left = `${Math.round(x)}px`;
+      chip.style.top = `${Math.round(y)}px`;
     }
   }
 

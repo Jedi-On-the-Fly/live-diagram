@@ -15,13 +15,15 @@
 export declare class Overlay {
     layer: Element;
     scroller: Element;
+    badgePosition: any;
+    badgeOffset: any;
     chips: Map<any, any>;
     items: Map<any, any>;
     /**
      * @param {Element} layer - Absolutely positioned element inside the scroller
      * @param {Element} scroller
      */
-    constructor(layer: Element, scroller: Element);
+    constructor(layer: Element, scroller: Element, options: any);
     /**
      * Anchors an element to a node. Returns the element, because the caller
      * usually wants to keep updating it (a progress bar is not a one-shot).

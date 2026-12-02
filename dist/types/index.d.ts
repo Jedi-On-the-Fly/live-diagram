@@ -6,7 +6,7 @@
  */
 import { LiveDiagram, parseStyle } from './live-diagram.js';
 import { Emitter } from './emitter.js';
-import { normalizeGraph, isValidId, escapeLabel, nodeIds, edgeIds, DIRECTIONS, SHAPES } from './graph.js';
+import { normalizeGraph, isValidId, isReservedId, escapeLabel, nodeIds, edgeIds, DIRECTIONS, SHAPES } from './graph.js';
 import { parseMermaid, looksLikeMermaid } from './parse-mermaid.js';
 import { parseStateDiagram } from './parse-state.js';
 import { StateStore, diffSnapshots } from './state.js';
@@ -32,4 +32,4 @@ declare const VERSION = "0.4.2";
  * @param {object} options - See LiveDiagram
  */
 declare function createDiagram(options: object): LiveDiagram;
-export { VERSION, LiveDiagram, createDiagram, defineLiveDiagram, readJsonAttr, hydrate, mountSpec, autoHydrate, legend, inspector, transport, toSVG, toPNG, download, encodeState, decodeState, shareUrl, applyShared, defaultTemplate, Emitter, StateStore, Timeline, Viewport, Overlay, mermaidRenderer, buildDefinition, nodeSyntax, tagNodes, tagEdges, resolveTheme, normalizeGraph, parseMermaid, parseStateDiagram, looksLikeMermaid, normalizeStates, normalizeEvents, diffSnapshots, styleFor, edgeStyleFor, parseStyle, isValidId, escapeLabel, nodeIds, edgeIds, ensureStyles, webSocketSource, eventSourceSource, pollSource, toTimelineEvents, graphFromEvents, fromGitHubActions, toStages, linkStages, stateOf, toId, GITHUB_STATES, DEFAULT_STATES, GROUP_STYLE, DIRECTIONS, SHAPES, CSS };
+export { VERSION, LiveDiagram, createDiagram, defineLiveDiagram, readJsonAttr, hydrate, mountSpec, autoHydrate, legend, inspector, transport, toSVG, toPNG, download, encodeState, decodeState, shareUrl, applyShared, defaultTemplate, Emitter, StateStore, Timeline, Viewport, Overlay, mermaidRenderer, buildDefinition, nodeSyntax, tagNodes, tagEdges, resolveTheme, normalizeGraph, parseMermaid, parseStateDiagram, looksLikeMermaid, normalizeStates, normalizeEvents, diffSnapshots, styleFor, edgeStyleFor, parseStyle, isValidId, isReservedId, escapeLabel, nodeIds, edgeIds, ensureStyles, webSocketSource, eventSourceSource, pollSource, toTimelineEvents, graphFromEvents, fromGitHubActions, toStages, linkStages, stateOf, toId, GITHUB_STATES, DEFAULT_STATES, GROUP_STYLE, DIRECTIONS, SHAPES, CSS };

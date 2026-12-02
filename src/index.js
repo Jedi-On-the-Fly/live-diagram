@@ -7,7 +7,7 @@
 
 import { LiveDiagram, parseStyle } from './live-diagram.js';
 import { Emitter } from './emitter.js';
-import { normalizeGraph, isValidId, escapeLabel, nodeIds, edgeIds, DIRECTIONS, SHAPES } from './graph.js';
+import { normalizeGraph, isValidId, isReservedId, escapeLabel, nodeIds, edgeIds, DIRECTIONS, SHAPES } from './graph.js';
 import { parseMermaid, looksLikeMermaid } from './parse-mermaid.js';
 import { parseStateDiagram } from './parse-state.js';
 import { StateStore, diffSnapshots } from './state.js';
@@ -80,6 +80,7 @@ export {
   edgeStyleFor,
   parseStyle,
   isValidId,
+  isReservedId,
   escapeLabel,
   nodeIds,
   edgeIds,

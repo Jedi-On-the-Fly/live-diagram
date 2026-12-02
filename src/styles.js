@@ -44,6 +44,10 @@ export const CSS = `
 @media (prefers-reduced-motion: reduce) { .ld-edge { animation: none !important; } }
 .ld-node:focus { outline: none; }
 .ld-node:focus-visible > :first-child { outline: 2px solid var(--ld-focus); outline-offset: 3px; }
+/* The selected node or edge: a heavier outline in --ld-selected (the focus colour unless set).
+   !important because a state's own stroke is written inline on the same element. */
+.ld-node[data-ld-selected] > :first-child { stroke: var(--ld-selected, var(--ld-focus)) !important; stroke-width: 3px !important; }
+.ld-edge[data-ld-selected] { stroke: var(--ld-selected, var(--ld-focus)) !important; stroke-width: 3px !important; }
 .ld-node:hover { filter: brightness(1.06); }
 .ld-controls { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; z-index: 2; }
 .ld-controls button { width: 28px; height: 28px; border-radius: 6px; cursor: pointer;

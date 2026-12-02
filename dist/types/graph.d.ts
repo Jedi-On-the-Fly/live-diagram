@@ -52,6 +52,8 @@ export type GraphSpec = {
 };
 declare const DIRECTIONS: string[];
 declare const SHAPES: string[];
+/** @returns {boolean} Whether an id is a word Mermaid's flowchart grammar reserves. */
+export declare function isReservedId(id: any): boolean;
 /** @returns {boolean} Whether an id is safe to emit into a diagram definition. */
 export declare function isValidId(id: any): boolean;
 /**
