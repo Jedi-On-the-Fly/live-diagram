@@ -76,6 +76,7 @@ export class LiveDiagram extends Emitter {
     this._connection = 'none';
     this._lastUpdate = null;
     this._staleTimer = null;
+    this._selected = null;
 
     this._mountDom(opts.mount);
     if (opts.initial) this.store.apply(opts.initial);
@@ -124,7 +125,7 @@ export class LiveDiagram extends Emitter {
     }
     el.appendChild(this.root);
 
-    this.overlays = new Overlay(this.overlayLayer, this.scroller);
+    this.overlays = new Overlay(this.overlayLayer, this.scroller, { badgePosition: this.options.badgePosition, badgeOffset: this.options.badgeOffset });
     this.viewport = new Viewport({
       scroller: this.scroller,
       content: this.canvas,
@@ -162,15 +163,23 @@ export class LiveDiagram extends Emitter {
     this._onClick = (event) => {
       if (!event.target.closest) return;
       const node = event.target.closest('[data-ld-node]');
-      if (node) { this.emit('nodeClick', this._nodePayload(node.getAttribute('data-ld-node'), event)); return; }
+      if (node) {
+        if (this.options.selectable) this.select(node.getAttribute('data-ld-node'));
+        this.emit('nodeClick', this._nodePayload(node.getAttribute('data-ld-node'), event));
+        return;
+      }
       const edge = event.target.closest('[data-ld-edge]');
-      if (edge) this.emit('edgeClick', this._edgePayload(edge.getAttribute('data-ld-edge'), event));
+      if (edge) {
+        if (this.options.selectable) this.select(edge.getAttribute('data-ld-edge'));
+        this.emit('edgeClick', this._edgePayload(edge.getAttribute('data-ld-edge'), event));
+      }
     };
     this._onKey = (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       const target = event.target.closest && event.target.closest('[data-ld-node]');
       if (!target) return;
       event.preventDefault();
+      if (this.options.selectable) this.select(target.getAttribute('data-ld-node'));
       this.emit('nodeClick', this._nodePayload(target.getAttribute('data-ld-node'), event));
     };
     this._onOver = (event) => {
@@ -322,9 +331,52 @@ export class LiveDiagram extends Emitter {
     this.graph = normalizeGraph(graph);
     this.store.setNodes(Object.keys(this.graph.nodes));
     this.store.setEdges(edgeIds(this.graph));
+    // A selection outlives a new graph only while what it names is still there.
+    if (this._selected !== null && !this._selectable(this._selected)) this.select(null);
     this._didAutoFit = false;
     this._schedule('full');
     return this;
+  }
+
+  /**
+   * Marks one node or edge as selected; `null` clears it.
+   *
+   * Selection is view state, like zoom: it says where the reader is looking, not how a node
+   * is doing. So it does not go through `patch()`, is not in `snapshot()`, and a timeline
+   * never replays it. It survives re-renders, theme changes and `setGraph()` while the id
+   * still exists. The element carries `data-ld-selected`; `--ld-selected` colours it.
+   *
+   * @param {?string} id - A node id, an edge id (`from->to`), or null
+   * @returns {LiveDiagram}
+   */
+  select(id) {
+    const next = id == null ? null : String(id);
+    if (next !== null && !this._selectable(next)) {
+      if (this.options.strict === true) throw new Error(`select: unknown node or edge "${next}"`);
+      return this;
+    }
+    const previous = this._selected;
+    if (previous === next) return this;
+    this._selected = next;
+    this._markSelected();
+    this.emit('select', { id: next, previous });
+    return this;
+  }
+
+  /** @returns {?string} The selected node or edge id, or null. */
+  get selected() { return this._selected; }
+
+  _selectable(id) {
+    return Object.prototype.hasOwnProperty.call(this.graph.nodes, id) || edgeIds(this.graph).includes(id);
+  }
+
+  _markSelected() {
+    for (const map of [this._nodes, this._edges]) {
+      for (const [id, el] of map) {
+        if (id === this._selected) el.setAttribute('data-ld-selected', '');
+        else el.removeAttribute('data-ld-selected');
+      }
+    }
   }
 
   /** Swaps or extends the state vocabulary. */
@@ -629,6 +681,8 @@ export class LiveDiagram extends Emitter {
       el.setAttribute('aria-label', `${node.label}: ${stateLabel}`);
       if (node.description) el.setAttribute('title', node.description);
     }
+    // The render replaced every element: put the selection back on the new ones.
+    this._markSelected();
   }
 
   /**

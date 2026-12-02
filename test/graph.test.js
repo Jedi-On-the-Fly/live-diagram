@@ -78,3 +78,11 @@ test('the graph is frozen all the way down, except meta which stays yours', () =
   g.nodes.a.meta.owner = 'still me';
   assert.equal(meta.owner, 'still me', 'meta is declared as the caller\'s and stays mutable');
 });
+
+test("an id Mermaid keeps for itself is refused by name, for nodes and for groups", () => {
+  for (const id of ['end', 'style', 'class', 'default', 'subgraph']) {
+    assert.throws(() => normalizeGraph({ nodes: { [id]: 'X' } }), new RegExp(`Invalid node id "${id}": Mermaid keeps this word`));
+  }
+  assert.throws(() => normalizeGraph({ nodes: { a: 'A' }, groups: [{ id: 'end', nodes: ['a'] }] }), /must be a valid id/);
+  assert.doesNotThrow(() => normalizeGraph({ nodes: { ending: 'A', styles: 'B', End: 'C' } }));
+});

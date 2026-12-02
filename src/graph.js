@@ -51,6 +51,16 @@ const SHAPES = ['rounded', 'stadium', 'rect', 'diamond', 'circle', 'hex', 'subro
 // nodes. Rejecting loudly at construction beats a mystery at render time.
 const ID_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+// Words the flowchart grammar keeps for itself. A node called `style` or `end` matches the id
+// pattern and then fails inside Mermaid with a parse error that names neither the node nor the
+// reason, so they are refused here, by name.
+const RESERVED_IDS = ['end', 'style', 'class', 'classDef', 'click', 'call', 'href', 'default', 'graph', 'flowchart', 'subgraph', 'direction', 'linkStyle', 'interpolate'];
+
+/** @returns {boolean} Whether an id is a word Mermaid's flowchart grammar reserves. */
+export function isReservedId(id) {
+  return RESERVED_IDS.includes(String(id));
+}
+
 /** @returns {boolean} Whether an id is safe to emit into a diagram definition. */
 export function isValidId(id) {
   return typeof id === 'string' && ID_PATTERN.test(id);
@@ -87,6 +97,9 @@ export function normalizeGraph(graph) {
   for (const id of Object.keys(graph.nodes)) {
     if (!isValidId(id)) {
       throw new Error(`Invalid node id "${id}": ids must match ${ID_PATTERN} (letters, digits, underscore; not starting with a digit)`);
+    }
+    if (isReservedId(id)) {
+      throw new Error(`Invalid node id "${id}": Mermaid keeps this word for itself (${RESERVED_IDS.join(', ')}); give the node another id`);
     }
     const raw = graph.nodes[id] || {};
     const node = typeof raw === 'string' ? { label: raw } : raw;
@@ -132,7 +145,7 @@ export function normalizeGraph(graph) {
   });
 
   const groups = (Array.isArray(graph.groups) ? graph.groups : []).map((group, i) => {
-    if (!group || !isValidId(group.id)) throw new Error(`graph.groups[${i}].id must be a valid id`);
+    if (!group || !isValidId(group.id) || isReservedId(group.id)) throw new Error(`graph.groups[${i}].id must be a valid id`);
     const members = (Array.isArray(group.nodes) ? group.nodes : []).filter((n) => ids.has(n));
     return Object.freeze({ id: group.id, label: group.label == null ? group.id : String(group.label), nodes: Object.freeze(members) });
   });

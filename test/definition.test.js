@@ -33,7 +33,7 @@ test('the header carries the direction', () => {
 test('an unconditional edge is solid and a conditional one is dotted', () => {
   const def = build({ states: {} });
   assert.match(def, /build --> test/);
-  assert.match(def, /test -\.->\|green\| deploy/);
+  assert.match(def, /test -\.->\|"green"\| deploy/);
 });
 
 test('state drives the style line', () => {
@@ -114,4 +114,10 @@ test('an empty label emits something Mermaid can parse', () => {
   // `dot((""))` is a Mermaid syntax error; a space parses and draws nothing.
   assert.equal(def.includes('dot((""))'), false);
   assert.match(def, /dot\(\(" "\)\)/);
+});
+
+test('an edge label is quoted, so brackets in it are text and not syntax', () => {
+  const g = normalizeGraph({ nodes: { a: 'A', b: 'B' }, edges: [{ from: 'a', to: 'b', condition: 'always', label: 'Create (paused) [x] {y} "z"' }] });
+  const def = buildDefinition({ graph: g, snapshot: { states: {} }, states: normalizeStates() });
+  assert.match(def, /a -->\|"Create \(paused\) \[x\] \{y\} &quot;z&quot;"\| b/);
 });

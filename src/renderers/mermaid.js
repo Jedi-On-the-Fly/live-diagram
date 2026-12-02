@@ -165,7 +165,17 @@ export function mermaidRenderer(options) {
 
       const definition = this.definition({ ...args, theme });
       const renderId = `ld-${(renderSeq++).toString(36)}`;
-      const result = await mermaid.render(renderId, definition);
+      let result;
+      try {
+        result = await mermaid.render(renderId, definition);
+      } catch (err) {
+        // A definition Mermaid cannot read leaves its "Syntax error in text" drawing, and the box
+        // it measures in, at the end of <body>. The caller hears of the failure through the
+        // `error` event; nothing of it should stay on the page.
+        const doc = args.container && args.container.ownerDocument;
+        if (doc) for (const id of [renderId, `d${renderId}`]) { const left = doc.getElementById(id); if (left) left.remove(); }
+        throw err;
+      }
       const svg = typeof result === 'string' ? result : result.svg;
 
       args.container.innerHTML = svg;

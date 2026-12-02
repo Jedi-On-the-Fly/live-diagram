@@ -635,6 +635,16 @@
   // nodes. Rejecting loudly at construction beats a mystery at render time.
   const ID_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+  // Words the flowchart grammar keeps for itself. A node called `style` or `end` matches the id
+  // pattern and then fails inside Mermaid with a parse error that names neither the node nor the
+  // reason, so they are refused here, by name.
+  const RESERVED_IDS = ['end', 'style', 'class', 'classDef', 'click', 'call', 'href', 'default', 'graph', 'flowchart', 'subgraph', 'direction', 'linkStyle', 'interpolate'];
+
+  /** @returns {boolean} Whether an id is a word Mermaid's flowchart grammar reserves. */
+  function isReservedId(id) {
+    return RESERVED_IDS.includes(String(id));
+  }
+
   /** @returns {boolean} Whether an id is safe to emit into a diagram definition. */
   function isValidId(id) {
     return typeof id === 'string' && ID_PATTERN.test(id);
@@ -671,6 +681,9 @@
     for (const id of Object.keys(graph.nodes)) {
       if (!isValidId(id)) {
         throw new Error(`Invalid node id "${id}": ids must match ${ID_PATTERN} (letters, digits, underscore; not starting with a digit)`);
+      }
+      if (isReservedId(id)) {
+        throw new Error(`Invalid node id "${id}": Mermaid keeps this word for itself (${RESERVED_IDS.join(', ')}); give the node another id`);
       }
       const raw = graph.nodes[id] || {};
       const node = typeof raw === 'string' ? { label: raw } : raw;
@@ -716,7 +729,7 @@
     });
 
     const groups = (Array.isArray(graph.groups) ? graph.groups : []).map((group, i) => {
-      if (!group || !isValidId(group.id)) throw new Error(`graph.groups[${i}].id must be a valid id`);
+      if (!group || !isValidId(group.id) || isReservedId(group.id)) throw new Error(`graph.groups[${i}].id must be a valid id`);
       const members = (Array.isArray(group.nodes) ? group.nodes : []).filter((n) => ids.has(n));
       return Object.freeze({ id: group.id, label: group.label == null ? group.id : String(group.label), nodes: Object.freeze(members) });
     });
@@ -1472,9 +1485,14 @@
      * @param {Element} layer - Absolutely positioned element inside the scroller
      * @param {Element} scroller
      */
-    constructor(layer, scroller) {
+    constructor(layer, scroller, options) {
       this.layer = layer;
       this.scroller = scroller;
+      const opts = options || {};
+      // Where a badge sits on its node. The default is the corner it always had: top right, drawn
+      // six pixels in. A named position starts from the anchor itself unless an offset is given.
+      this.badgePosition = ANCHORS[opts.badgePosition] ? opts.badgePosition : 'top-right';
+      this.badgeOffset = Array.isArray(opts.badgeOffset) ? opts.badgeOffset : (ANCHORS[opts.badgePosition] ? [0, 0] : [-6, -6]);
       this.chips = new Map();
       this.items = new Map();
     }
@@ -1574,10 +1592,11 @@
         chip.textContent = badges[id];
         const rect = el.getBoundingClientRect();
         // `scroller` is the host element in bare mode, where scroll offsets are 0.
-        const x = rect.right - base.left + (this.scroller.scrollLeft || 0);
-        const y = rect.top - base.top + (this.scroller.scrollTop || 0);
-        chip.style.left = `${Math.round(x - 6)}px`;
-        chip.style.top = `${Math.round(y - 6)}px`;
+        const [fx, fy] = ANCHORS[this.badgePosition];
+        const x = rect.left + rect.width * fx - base.left + (this.scroller.scrollLeft || 0) + this.badgeOffset[0];
+        const y = rect.top + rect.height * fy - base.top + (this.scroller.scrollTop || 0) + this.badgeOffset[1];
+        chip.style.left = `${Math.round(x)}px`;
+        chip.style.top = `${Math.round(y)}px`;
       }
     }
 
@@ -1635,6 +1654,10 @@
   @media (prefers-reduced-motion: reduce) { .ld-edge { animation: none !important; } }
   .ld-node:focus { outline: none; }
   .ld-node:focus-visible > :first-child { outline: 2px solid var(--ld-focus); outline-offset: 3px; }
+  /* The selected node or edge: a heavier outline in --ld-selected (the focus colour unless set).
+     !important because a state's own stroke is written inline on the same element. */
+  .ld-node[data-ld-selected] > :first-child { stroke: var(--ld-selected, var(--ld-focus)) !important; stroke-width: 3px !important; }
+  .ld-edge[data-ld-selected] { stroke: var(--ld-selected, var(--ld-focus)) !important; stroke-width: 3px !important; }
   .ld-node:hover { filter: brightness(1.06); }
   .ld-controls { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; z-index: 2; }
   .ld-controls button { width: 28px; height: 28px; border-radius: 6px; cursor: pointer;
@@ -1794,7 +1817,8 @@
       // A conditional edge is drawn dotted. The library takes no position on
       // what the condition MEANS — only that it is not the default path.
       const arrow = edge.condition === 'always' ? '-->' : '-.->';
-      const label = edge.label ? `|${escapeLabel(edge.label)}|` : '';
+      // Quoted, like a node's label: a bare `|Create (paused)|` is read as Mermaid syntax and fails to parse.
+      const label = edge.label ? `|"${escapeLabel(edge.label)}"|` : '';
       lines.push(`  ${edge.from} ${arrow}${label} ${edge.to}`);
       // linkStyle addresses an edge by its position in this definition, which is
       // why the emitted order is the graph's order and nothing sorts it.
@@ -1981,7 +2005,17 @@
 
         const definition = this.definition({ ...args, theme });
         const renderId = `ld-${(renderSeq++).toString(36)}`;
-        const result = await mermaid.render(renderId, definition);
+        let result;
+        try {
+          result = await mermaid.render(renderId, definition);
+        } catch (err) {
+          // A definition Mermaid cannot read leaves its "Syntax error in text" drawing, and the box
+          // it measures in, at the end of <body>. The caller hears of the failure through the
+          // `error` event; nothing of it should stay on the page.
+          const doc = args.container && args.container.ownerDocument;
+          if (doc) for (const id of [renderId, `d${renderId}`]) { const left = doc.getElementById(id); if (left) left.remove(); }
+          throw err;
+        }
         const svg = typeof result === 'string' ? result : result.svg;
 
         args.container.innerHTML = svg;
@@ -2084,6 +2118,7 @@
       this._connection = 'none';
       this._lastUpdate = null;
       this._staleTimer = null;
+      this._selected = null;
 
       this._mountDom(opts.mount);
       if (opts.initial) this.store.apply(opts.initial);
@@ -2132,7 +2167,7 @@
       }
       el.appendChild(this.root);
 
-      this.overlays = new Overlay(this.overlayLayer, this.scroller);
+      this.overlays = new Overlay(this.overlayLayer, this.scroller, { badgePosition: this.options.badgePosition, badgeOffset: this.options.badgeOffset });
       this.viewport = new Viewport({
         scroller: this.scroller,
         content: this.canvas,
@@ -2170,15 +2205,23 @@
       this._onClick = (event) => {
         if (!event.target.closest) return;
         const node = event.target.closest('[data-ld-node]');
-        if (node) { this.emit('nodeClick', this._nodePayload(node.getAttribute('data-ld-node'), event)); return; }
+        if (node) {
+          if (this.options.selectable) this.select(node.getAttribute('data-ld-node'));
+          this.emit('nodeClick', this._nodePayload(node.getAttribute('data-ld-node'), event));
+          return;
+        }
         const edge = event.target.closest('[data-ld-edge]');
-        if (edge) this.emit('edgeClick', this._edgePayload(edge.getAttribute('data-ld-edge'), event));
+        if (edge) {
+          if (this.options.selectable) this.select(edge.getAttribute('data-ld-edge'));
+          this.emit('edgeClick', this._edgePayload(edge.getAttribute('data-ld-edge'), event));
+        }
       };
       this._onKey = (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         const target = event.target.closest && event.target.closest('[data-ld-node]');
         if (!target) return;
         event.preventDefault();
+        if (this.options.selectable) this.select(target.getAttribute('data-ld-node'));
         this.emit('nodeClick', this._nodePayload(target.getAttribute('data-ld-node'), event));
       };
       this._onOver = (event) => {
@@ -2330,9 +2373,52 @@
       this.graph = normalizeGraph(graph);
       this.store.setNodes(Object.keys(this.graph.nodes));
       this.store.setEdges(edgeIds(this.graph));
+      // A selection outlives a new graph only while what it names is still there.
+      if (this._selected !== null && !this._selectable(this._selected)) this.select(null);
       this._didAutoFit = false;
       this._schedule('full');
       return this;
+    }
+
+    /**
+     * Marks one node or edge as selected; `null` clears it.
+     *
+     * Selection is view state, like zoom: it says where the reader is looking, not how a node
+     * is doing. So it does not go through `patch()`, is not in `snapshot()`, and a timeline
+     * never replays it. It survives re-renders, theme changes and `setGraph()` while the id
+     * still exists. The element carries `data-ld-selected`; `--ld-selected` colours it.
+     *
+     * @param {?string} id - A node id, an edge id (`from->to`), or null
+     * @returns {LiveDiagram}
+     */
+    select(id) {
+      const next = id == null ? null : String(id);
+      if (next !== null && !this._selectable(next)) {
+        if (this.options.strict === true) throw new Error(`select: unknown node or edge "${next}"`);
+        return this;
+      }
+      const previous = this._selected;
+      if (previous === next) return this;
+      this._selected = next;
+      this._markSelected();
+      this.emit('select', { id: next, previous });
+      return this;
+    }
+
+    /** @returns {?string} The selected node or edge id, or null. */
+    get selected() { return this._selected; }
+
+    _selectable(id) {
+      return Object.prototype.hasOwnProperty.call(this.graph.nodes, id) || edgeIds(this.graph).includes(id);
+    }
+
+    _markSelected() {
+      for (const map of [this._nodes, this._edges]) {
+        for (const [id, el] of map) {
+          if (id === this._selected) el.setAttribute('data-ld-selected', '');
+          else el.removeAttribute('data-ld-selected');
+        }
+      }
     }
 
     /** Swaps or extends the state vocabulary. */
@@ -2637,6 +2723,8 @@
         el.setAttribute('aria-label', `${node.label}: ${stateLabel}`);
         if (node.description) el.setAttribute('title', node.description);
       }
+      // The render replaced every element: put the selection back on the new ones.
+      this._markSelected();
     }
 
     /**
@@ -4204,6 +4292,7 @@
   exports.edgeStyleFor = edgeStyleFor;
   exports.parseStyle = parseStyle;
   exports.isValidId = isValidId;
+  exports.isReservedId = isReservedId;
   exports.escapeLabel = escapeLabel;
   exports.nodeIds = nodeIds;
   exports.edgeIds = edgeIds;

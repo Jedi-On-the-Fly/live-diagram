@@ -8,7 +8,29 @@ All notable changes to this project are documented here. The format follows
 
 The fit/zoom changes below are observable behavior: the next release is a **minor** (0.5.0).
 
+### Added
+
+- **`select(id)`, `selected`, the `select` event and the `selectable` option.** A page that shows
+  details beside the diagram, or edits it, has to mark the node (or edge) being looked at. Using a
+  state for that overwrites what the node is doing, and a class added from outside is lost on
+  every re-render. Selection is now view state of the diagram, like zoom: `data-ld-selected` on
+  the element, outlined in `--ld-selected`, kept across re-renders, theme changes and
+  `setGraph()` while the id exists, never in a snapshot and never replayed.
+- **`badgePosition` and `badgeOffset`.** A badge always sat on its node's top-right corner, where
+  it covers a group's title when the node is the first of its group. It can now sit on any of the
+  nine overlay anchors.
+- **`isReservedId()`**, and a node or group id that is a word of Mermaid's flowchart grammar
+  (`end`, `style`, `class`, `default`, …) is refused at construction, by name. It used to pass the
+  id pattern and then fail inside Mermaid with a parse error naming neither the node nor the reason.
+
 ### Fixed
+
+- **An edge label with brackets no longer breaks the diagram.** `{ label: 'Create (paused)' }` was
+  emitted bare, as `a -->|Create (paused)| b`, which Mermaid reads as syntax. Edge labels are now
+  quoted like node labels.
+- **A failed render leaves nothing behind.** Mermaid leaves its "Syntax error in text" drawing and
+  its measuring box at the end of `<body>` when a definition does not parse. The renderer now
+  removes both before the `error` event fires.
 
 - **Fit and zoom geometry, from the root.** Zoom was a CSS transform, which scales pixels but
   not the layout box — so grid centering centred the unscaled box (a fitted diagram sat visibly

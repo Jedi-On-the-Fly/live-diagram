@@ -95,7 +95,8 @@ export function buildDefinition(args) {
     // A conditional edge is drawn dotted. The library takes no position on
     // what the condition MEANS — only that it is not the default path.
     const arrow = edge.condition === 'always' ? '-->' : '-.->';
-    const label = edge.label ? `|${escapeLabel(edge.label)}|` : '';
+    // Quoted, like a node's label: a bare `|Create (paused)|` is read as Mermaid syntax and fails to parse.
+    const label = edge.label ? `|"${escapeLabel(edge.label)}"|` : '';
     lines.push(`  ${edge.from} ${arrow}${label} ${edge.to}`);
     // linkStyle addresses an edge by its position in this definition, which is
     // why the emitted order is the graph's order and nothing sorts it.

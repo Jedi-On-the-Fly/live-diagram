@@ -74,10 +74,10 @@
     "node": ">=18"
   },
   "sizeLimits": {
-    "dist/live-diagram.umd.min.js": 23,
-    "dist/live-diagram.umd.js": 49,
-    "dist/live-diagram.cjs": 49,
-    "dist/live-diagram.esm.js": 48
+    "dist/live-diagram.umd.min.js": 24,
+    "dist/live-diagram.umd.js": 51,
+    "dist/live-diagram.cjs": 51,
+    "dist/live-diagram.esm.js": 50
   },
   "devDependencies": {
     "playwright": "^1.62.1",
