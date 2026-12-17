@@ -22,11 +22,12 @@ npm run release:patch     # or release:minor / release:major
 ```
 
 That runs the build, both test suites and `npm version`, which writes the tag and pushes it. The
-`Publish` workflow picks the tag up, re-runs the whole matrix on a clean checkout, and publishes.
+`Publish` workflow picks the tag up, re-runs the build and tests on a clean checkout, and publishes.
 
 ## The checklist behind those commands
 
-- `dist/` is rebuilt and committed — CI fails if it drifts from `src/`.
+- `dist/` is rebuilt and committed — `test/ci-local.sh` (the CI, run before a merge) fails if it
+  drifts from `src/`.
 - `CHANGELOG.md` has an entry for the version, written before the tag exists.
 - On a minor or major bump: every `skills/*/SKILL.md` "Written against live-diagram X.Y.x"
   line is updated in the same commit as the version — `test/skills.test.js` fails the release
